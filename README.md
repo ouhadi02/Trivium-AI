@@ -103,7 +103,7 @@ Each part is measured on its own, on documents whose right answer is known. Most
 | **Audit agent (`ia`)** | **201 pytest, with a scripted model** | 48 hand-labelled discrepancies on 8 synthetic contracts: 46 right verdicts, 1 wrongly accepted, against 30 and 3 for the fixed steps. After one more rule, on 27 new discrepancies: 26 right, 0 wrongly accepted ([limits](./docs/agent.md#mesure)) |
 | **Assistant (`ia`)** | same suite | 61 frozen questions: 52 right answers, 6 false statements, against 31 and 9 for its first version ([limits](./docs/assistant.md#mesure)) |
 | **Platform (`platform_api`)** | **56 pytest** | Roles, versions, audit log, access from outside |
-| **Frontend (`frontend`)** | **60 Vitest, strict TypeScript** | No type error |
+| **Frontend (`frontend`)** | **64 Vitest, strict TypeScript** | No type error |
 
 ---
 

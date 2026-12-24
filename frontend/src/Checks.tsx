@@ -3,9 +3,8 @@ import { Check, ChevronDown } from 'lucide-react'
 import type { AuditReport, ContractCitation } from './api/schemas'
 import { order, type Control, type PageKey } from './controls'
 import { contractCheck, exactFormula, explain, sentence } from './findings'
-import { Crop, type PageImage } from './pages'
-
-const heads: Record<PageKey, string> = { purchase_order: 'Commandé', goods_received_note: 'Reçu', invoice: 'Facturé' }
+import type { PageImage } from './pages'
+import Scene, { heads } from './Scene'
 
 type Props = {
   rows: Control[]
@@ -31,7 +30,7 @@ export default function Checks({ rows, report, currency, ids, load, open }: Prop
           <span className="check-title"><b>{row.name}</b>{row.detail && <small>{row.detail}</small>}</span>
           <strong>{row.gap}</strong><span className="badge" data-tone={row.tone}>{row.verdict}</span><ChevronDown size={18}/>
         </button>
-        {on && <Proof {...{ row, report, currency, ids, load, open }}/>}
+        {on && <Proof {...{ row, rows, report, currency, ids, load, open }}/>}
       </section>
     })}
     {!!unsure.length && <Lines title={`${unsure.length} contrôle${unsure.length > 1 ? 's' : ''} impossible${unsure.length > 1 ? 's' : ''} : une valeur manque`} rows={unsure} open/>}
@@ -46,25 +45,21 @@ const Lines = ({ title, rows, open }: { title: string; rows: Control[]; open?: b
       {order.map(k => <td key={k}>{r.cells[k]?.text ?? '–'}</td>)}<td className={r.tone}>{r.tone === 'green' ? 'Concorde' : r.verdict}</td></tr>)}</tbody></table></div>
 </details>
 
-function Proof({ row, report, currency, ids, load, open }: Omit<Props, 'rows'> & { row: Control }) {
+function Proof({ row, rows, report, currency, ids, load, open }: Props & { row: Control }) {
   const f = row.finding!
   const check = contractCheck(report.contract_penalties?.[f.discrepancy_id])
   const [main, ...others] = f.contract_analysis?.citations ?? []
-  const quote = (c: ContractCitation) => <div key={c.clause_number + c.page + c.quote}><blockquote>« {c.quote} »</blockquote>
+  const quote = (c: ContractCitation) => <div key={c.clause_number + c.page + c.quote}><blockquote>«&nbsp;{c.quote}&nbsp;»</blockquote>
     <p className="where">Article {c.clause_number}, page {c.page} {open?.(c)}</p></div>
   return <div className="proof">
     <p className="told">{explain(f)}</p>
-    <dl className="printed">{order.map(k => {
-      const cell = row.cells[k], id = ids[k]
-      return cell && <div key={k}><dt>{heads[k]}</dt><dd>{cell.text}</dd>
-        {cell.place && id && <Crop load={load} piece={id} page={cell.place.page} zone={cell.place} alt={`${heads[k]} : ${cell.text}, tel qu’imprimé`}/>}</div>
-    })}</dl>
+    {order.some(k => row.cells[k]?.place) && <Scene {...{ row, rows, ids, load }}/>}
     <div className="why">
       <div><h3>Le calcul</h3><pre>{exactFormula(f, currency)}</pre></div>
       <div><h3>Ce que dit le contrat</h3>
         {main ? quote(main) : <p>{f.contract_analysis ? 'Aucun article applicable retrouvé.' : 'Cet écart se constate sans le contrat.'}</p>}
         {!!others.length && <details><summary>{others.length > 1 ? `${others.length} autres articles` : 'Un autre article'}</summary>{others.map(quote)}</details>}</div>
     </div>
-    <p className="conclusion"><b>{row.verdict}.</b> {check}{f.contract_analysis?.status === 'ambiguous' && ' ' + sentence(f.contract_analysis.reasoning_summary)}</p>
+    <p className="conclusion"><b>{row.verdict}.</b> {sentence(check ?? '')}{f.contract_analysis?.status === 'ambiguous' && ' ' + sentence(f.contract_analysis.reasoning_summary)}</p>
   </div>
 }

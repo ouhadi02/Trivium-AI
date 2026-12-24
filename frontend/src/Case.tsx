@@ -123,6 +123,8 @@ function Body({ api, account, data, busy, refresh, change }: Props & {
   const load = usePages(api)
   const ids = Object.fromEntries(order.map(k => [k, item.documents.find(d => d.type === k)?.id])) as Partial<Record<PageKey, string>>
   const contract = item.documents.find(d => d.type === 'contract')
+  const next = STEPS[STEPS.findIndex(s => s.key === step) + 1]
+  const go = (to: StepKey) => { setStep(to); document.querySelector('.steps')?.scrollIntoView?.({ block: 'start' }) }
 
   return <>
     {reading && <Reading api={api} piece={reading} close={() => setReading(undefined)}/>}
@@ -130,7 +132,7 @@ function Body({ api, account, data, busy, refresh, change }: Props & {
     <header className="head"><div><h1>{item.supplier}</h1>
       <p>{item.contrat ? 'Contrat ' + item.contrat : 'Sans contrat'}, dossier créé le {date(item.date)}</p></div>
       <span className="badge big" data-tone={toneOf(item.status)}>{labelOf(item.status)}</span></header>
-    <Outcome data={data} decider={decider} go={next => { setStep(next); document.querySelector('.steps')?.scrollIntoView?.() }}/>
+    <Outcome data={data} decider={decider} go={go}/>
     <ol className="steps" aria-label="Étapes du dossier">{STEPS.map((s, i) => {
       const locked = !report && s.key !== 'pieces'
       return <li key={s.key} data-done={done[s.key] || undefined}><button type="button" aria-label={s.label} aria-current={step === s.key ? 'step' : undefined} disabled={locked}
@@ -173,7 +175,7 @@ function Body({ api, account, data, busy, refresh, change }: Props & {
         })}
       </ul>
       {writer && <button className="primary" disabled={busy || progress.avancement.pieces !== progress.avancement.attendues}
-        onClick={() => change('Contrôle en cours', () => api.audit(item.id))}>{report ? 'Relancer le contrôle' : 'Lancer le contrôle'}</button>}
+        onClick={() => change('Contrôle en cours', async () => { await api.audit(item.id); setStep('controle') })}>{report ? 'Relancer le contrôle' : 'Lancer le contrôle'}</button>}
     </div>}
 
     {step === 'rapport' && report && <Report api={api} item={item} report={report}/>}
@@ -186,6 +188,8 @@ function Body({ api, account, data, busy, refresh, change }: Props & {
       <ReviewPanel api={api} item={item} history={history} refresh={refresh}
         allowed={!!report && !busy && item.status !== 'Erreur de traitement' && decider && item.affectation_id === account.id}/>
     </>}
+    {report && <p className="onward">{next ? <button type="button" onClick={() => go(next.key)}>Continuer : {next.label.toLowerCase()}<ArrowRight size={16}/></button>
+      : <Link className="button" to="/cockpit">Revenir au tableau de bord<ArrowRight size={16}/></Link>}</p>}
   </>
 }
 

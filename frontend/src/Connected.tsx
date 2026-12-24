@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  Activity, ArrowRight, BookOpen, ChartNoAxesColumn, ChevronDown, ChevronRight, CircleCheck, Clock3, FolderOpen, FolderPlus, History,
+  Activity, ArrowRight, Bell, BookOpen, ChartNoAxesColumn, ChevronDown, ChevronRight, CircleCheck, Clock3, FolderOpen, FolderPlus, History,
   LayoutDashboard, MessageCircleQuestionMark, Scale, SearchCheck, TriangleAlert, Users, X,
 } from 'lucide-react'
 import { demoPortfolio, type Portfolio } from './api'
@@ -12,7 +12,8 @@ import type { Command } from './commands'
 import Assistant from './Assistant'
 import Head from './Head'
 import Tools from './Tools'
-import { Brand, Mosaic } from './Brand'
+import { Brand } from './Brand'
+import { Doubts, Export, Money, Spotlight, Suppliers } from './Insights'
 import Landing from './Landing'
 import { AiStatus, HealthView, RulesView } from './System'
 import Case from './Case'
@@ -128,7 +129,7 @@ export default function Connected() {
 
   return <Boundary><div className="connected">
     {!account ? (
-      <main className="signin"><Mosaic columns={36} rows={20}/><div className="sheet stack">
+      <main className="signin"><div className="sheet stack">
         <Brand/>
         {session === 'demandée' ? <SignIn message={error} enter={async (email, password) => {
           const found = await api.login(email, password)
@@ -144,7 +145,7 @@ export default function Connected() {
     ) : <>
       <aside>
         <Brand/>
-        <Tools list={commands}/>
+        {create && <Link to="/nouveau" className="primary gold new-case"><FolderPlus size={17}/>Nouveau dossier</Link>}
         <nav aria-label="Menu principal">
           {menus[role].map(([group, entries]) => <section key={group}>
             <small>{group}</small>
@@ -154,19 +155,21 @@ export default function Connected() {
           </section>)}
         </nav>
         <div className="aside-foot">
-          {session === 'ouverte' ? <p className="role-switch">{account.email}
+          <AiStatus api={api}/>
+        </div>
+      </aside>
+      <div className="workspace">
+        <header className="topbar"><Tools list={commands}/><Alerts api={api} decider={role === 'approbateur'} at={pathname}/>
+          {session === 'ouverte' ? <p className="role-switch"><Avatar email={account.email}/>{account.email}
             <button type="button" onClick={() => { api.logout(); setAccount(undefined); setSession('demandée') }}>Se déconnecter</button></p>
-          : <label className="role-switch">Rôle
+          : <label className="role-switch"><Avatar email={role}/><span className="sr-only">Rôle</span>
             <select title="Pour essayer la plateforme avec un autre rôle" value={role} onChange={e => changeRole(e.target.value as Account['role'])}>
               <option value="analyste">Analyste</option>
               <option value="approbateur">Approbateur</option>
               <option value="admin">Administrateur</option>
             </select>
           </label>}
-          <AiStatus api={api}/>
-        </div>
-      </aside>
-      <div className="workspace">
+        </header>
         {import.meta.env.MODE === 'demo' && <p className="recorded" role="note">Démonstration : vous parcourez les réponses enregistrées de la vraie plateforme, sur des documents fictifs.</p>}
         <main><Boundary key={pathname} page><Suspense fallback={<Waiting/>}><Routes>
           <Route path="/cockpit" element={<Dashboard key={role} api={api} create={!!create} decider={role === 'approbateur'}/>}/>
@@ -186,6 +189,32 @@ export default function Connected() {
       </div>
     </>}
   </div></Boundary>
+}
+
+const Avatar = ({ email }: { email: string }) => <i className="avatar" aria-hidden="true">{email.slice(0, 2).toUpperCase()}</i>
+
+/** Ce qui attend cette personne, le plus pressé d’abord. */
+const pending = (rows: Summary[], decider: boolean) =>
+  rows.filter(r => groupOf(r.status) !== (decider ? 'traiter' : 'approuver')).sort(byUrgency)
+
+/** La cloche : les factures à contester ou à vérifier, depuis n’importe quelle page. */
+function Alerts({ api, decider, at }: { api: HttpApi; decider: boolean; at: string }) {
+  const [rows, setRows] = useState<Summary[]>([])
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let live = true
+    api.portfolio().then(found => { if (live) setRows(pending(found, decider)) }, () => {})
+    return () => { live = false }
+  }, [api, decider, at])
+  const label = rows.length ? `${rows.length} dossier${rows.length > 1 ? 's' : ''} en attente` : 'Aucun dossier en attente'
+  return <div className="alerts">
+    <button type="button" aria-label={label} title={label} popoverTarget="alertes"><Bell size={18}/>{!!rows.length && <b aria-hidden="true">{rows.length}</b>}</button>
+    <div id="alertes" popover="auto" ref={list} onClick={e => { if ((e.target as Element).closest('a')) list.current?.hidePopover?.() }}>
+      <p><b>{label}</b></p>
+      <ul>{rows.slice(0, 5).map(r => <li key={r.id} data-tone={toneOf(r.status)}><Link to={'/dossiers/' + r.id}><b>{r.supplier}</b><small>{labelOf(r.status)}, {amount(r, 'symbol')}</small></Link></li>)}</ul>
+      <Link to="/cockpit">Voir le tableau de bord</Link>
+    </div>
+  </div>
 }
 
 /** Demandé seulement quand la plateforme est ouverte depuis un autre poste. */
@@ -298,38 +327,38 @@ function CaseTable({ rows }: { rows: Summary[] }) {
 
 const count = (rows: Summary[], group: Group) => rows.filter(r => groupOf(r.status) === group).length
 
-/** Une question par bloc : où en est-on, que faire maintenant, d’où viennent les écarts. */
+/** De haut en bas : où en est-on, que faire maintenant, où est l’argent, d’où viennent les écarts. */
 function Dashboard({ api, create, decider }: { api: HttpApi; create: boolean; decider: boolean }) {
   const load = useCallback(() => api.portfolio(), [api])
-  return <>
-    <Head title="Tableau de bord" text="Où en sont vos factures, et ce qui vous attend.">
-      {create && <Link to="/nouveau" className="primary"><FolderPlus size={17}/>Nouveau dossier</Link>}</Head>
-    <Remote load={load} keep>{rows => {
-      if (!rows.length) return <Empty create={create}/>
-      const waiting = rows.filter(r => decider ? groupOf(r.status) !== 'traiter' : groupOf(r.status) !== 'approuver').sort(byUrgency)
-      const disputed = rows.filter(r => groupOf(r.status) === 'contester')
-      return <>
-        <ul className="situations">{groupOrder.map(g => {
-          const Icon = icons[g], { label, text, tone } = groups[g]
-          return <li key={g}><Link to={'/dossiers?etat=' + g} data-tone={tone}><span className="top"><Icon size={18}/>{label}</span><strong>{count(rows, g)}</strong><small>{text}</small></Link></li>
-        })}</ul>
-        <div className="board">
-          <section className="sheet todo"><div className="line"><h2>À faire maintenant</h2><Link to="/dossiers">Voir les {rows.length} dossiers</Link></div>
-            {waiting.length ? <ol>{waiting.slice(0, 8).map(r => <li key={r.id} data-tone={toneOf(r.status)}>
-              <div><b>{r.supplier}</b><small>{reason(r)}</small></div>
-              <span className="num">{amount(r, 'symbol')}</span>
-              <Link className="button" to={'/dossiers/' + r.id} aria-label={`${step(r, decider)} : ${r.supplier}`}>{step(r, decider)}<ArrowRight size={15}/></Link>
-            </li>)}</ol> : <p>Rien ne vous attend : tous les dossiers sont prêts.</p>}
-          </section>
-          <div className="aside">
-            <section className="sheet"><h2>Factures à contester</h2>
-              <p className="sum">{totals(disputed)}</p><small>{disputed.length ? `Total HT de ${disputed.length} facture${disputed.length > 1 ? 's' : ''}, à ne pas payer sans réponse du fournisseur.` : 'Aucune facture à contester.'}</small></section>
-            <section className="sheet"><h2>Écarts trouvés</h2><Bars list={['Prix', 'Quantité', 'Retard de livraison'].map((name, i) => [name, rows.reduce((s, r) => s + r.types[i], 0)])}/></section>
-          </div>
-        </div>
-      </>
-    }}</Remote>
-  </>
+  return <Remote load={load} keep wait={<><Head title="Tableau de bord"/><Waiting/></>}>{rows => {
+    if (!rows.length) return <><Head title="Tableau de bord"/><Empty create={create}/></>
+    const waiting = pending(rows, decider), disputed = rows.filter(r => groupOf(r.status) === 'contester')
+    const first = waiting.find(r => groupOf(r.status) === 'contester')
+    return <>
+      <Head title="Tableau de bord" text={`${rows.length} dossiers, ${waiting.length} en attente de votre part.`}><Export rows={rows}/></Head>
+      <ul className="situations">{groupOrder.map(g => {
+        const Icon = icons[g], { label, text } = groups[g]
+        return <li key={g}><Link to={'/dossiers?etat=' + g} data-group={g}><span className="top"><i><Icon size={17}/></i>{label}</span><strong>{count(rows, g)}</strong>
+          <small>{g === 'contester' && disputed.length ? totals(disputed).replace('\n', ' et ') + ' HT à ne pas payer.' : text}</small><ArrowRight className="to" size={17}/></Link></li>
+      })}</ul>
+      <div className="board">
+        <section className="sheet todo"><div className="line"><h2>À faire maintenant</h2><Link to="/dossiers">Voir les {rows.length} dossiers</Link></div>
+          {waiting.length ? <ol>{waiting.slice(0, 6).map(r => <li key={r.id} data-tone={toneOf(r.status)}>
+            <div><b>{r.supplier}</b><small>{reason(r)}</small></div>
+            <span className="num">{amount(r, 'symbol')}</span>
+            <Link className="button" to={'/dossiers/' + r.id} aria-label={`${step(r, decider)} : ${r.supplier}`}>{step(r, decider)}<ArrowRight size={15}/></Link>
+          </li>)}</ol> : <p>Rien ne vous attend : tous les dossiers sont prêts.</p>}
+        </section>
+        {first && <Spotlight api={api} row={first}/>}
+      </div>
+      <div className="insights">
+        <section className="sheet"><h2>Montants HT par situation</h2><Money rows={rows}/></section>
+        <section className="sheet"><h2>Écarts trouvés</h2><Bars list={['Prix', 'Quantité', 'Retard de livraison'].map((name, i) => [name, rows.reduce((s, r) => s + r.types[i], 0)])}/>
+          <h3>Factures à contester par fournisseur</h3><Suppliers rows={rows}/></section>
+        <section className="sheet"><h2>Lecture des pièces</h2><Doubts rows={rows}/></section>
+      </div>
+    </>
+  }}</Remote>
 }
 
 const step = (r: Summary, decider: boolean) => {
@@ -361,8 +390,7 @@ function Cases({ api, create }: { api: HttpApi; create: boolean }) {
     setParams(next)
   }
   return <>
-    <Head title="Dossiers" text="Un dossier par facture. Ouvrez-le pour voir les écarts et leurs preuves.">
-      {create && <Link to="/nouveau" className="primary"><FolderPlus size={17}/>Nouveau dossier</Link>}</Head>
+    <Head title="Dossiers" text="Un dossier par facture. Ouvrez-le pour voir les écarts et leurs preuves."/>
     <Filters/>
     <Remote load={load} keep>{rows => {
       if (!rows.length && !params.size) return <Empty create={create}/>
@@ -371,6 +399,7 @@ function Cases({ api, create }: { api: HttpApi; create: boolean }) {
         <div className="tabs" role="group" aria-label="Filtrer par situation">
           <button type="button" aria-pressed={!chosen} onClick={() => choose(null)}>Tous <b>{rows.length}</b></button>
           {groupOrder.map(g => <button type="button" key={g} data-tone={groups[g].tone} aria-pressed={chosen === g} onClick={() => choose(g)}>{groups[g].label} <b>{count(rows, g)}</b></button>)}
+          <Export rows={shown}/>
         </div>
         <div className="sheet scroll flush"><p className="sr-only" aria-live="polite">{shown.length} dossier{shown.length > 1 && 's'}</p><CaseTable rows={shown}/></div>
       </>

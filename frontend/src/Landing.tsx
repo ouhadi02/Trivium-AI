@@ -1,19 +1,15 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, FileText, Gavel, ScanSearch, UserCheck } from 'lucide-react'
+import { ArrowDown, ArrowRight } from 'lucide-react'
 import type { Portfolio } from './api'
-import { Brand, Mosaic } from './Brand'
+import { Brand } from './Brand'
 import Checks from './Checks'
 import { controls, order } from './controls'
+import Film from './Film'
 import type { PageImage } from './pages'
 
-/** Les quatre étapes d’un contrôle, toujours dans cet ordre. */
-const steps = [
-  [FileText, 'Déposer', 'Vous ajoutez quatre PDF : la commande, la réception, la facture et le contrat. Même scannés.'],
-  [ScanSearch, 'Comparer', 'La plateforme lit chaque pièce, puis compare prix, quantités et dates par un calcul exact.'],
-  [Gavel, 'Justifier', 'Pour chaque écart, elle cherche l’article du contrat qui le permet ou l’interdit, et le cite.'],
-  [UserCheck, 'Décider', 'Une personne lit les preuves et tranche. Rien n’est payé ni envoyé sans elle.'],
-] as const
+/** Un arrêt du film par étape. */
+const steps = ['Réunir', 'Lire', 'Comparer', 'Justifier', 'Décider']
 /** Mesures publiées dans evaluation/results, reprises telles quelles. */
 const measures = [
   ['93,5 %', 'des valeurs imprimées lues juste, sur 160 factures jamais vues à l’entraînement'],
@@ -37,11 +33,12 @@ function gaps({ price, quantity, days }: typeof start) {
 
 export default function Landing({ data, home, tools }: { data: Portfolio; home: string; tools: ReactNode }) {
   const [values, setValues] = useState(start)
+  const [step, setStep] = useState(0)
+  const track = useRef<HTMLDivElement>(null)
   const { docs, report } = data
   const rows = useMemo(() => controls(docs, report, 'EUR'), [docs, report])
   const found = gaps(values), wrong = found.filter(g => g.off).length, agrees = found.every(g => g.value === 'Concorde')
-  const price = rows.find(r => r.finding?.type === 'price_variance')!
-  const citation = price.finding!.contract_analysis!.citations[0]
+  const citation = rows.find(r => r.finding?.type === 'price_variance')!.finding!.contract_analysis!.citations[0]
 
   /** L’encoche sur le trait marque ce que le contrat admet. */
   const slider = (label: string, key: keyof typeof start, max: number, by: number, i: number, limit: number) => {
@@ -52,31 +49,49 @@ export default function Landing({ data, home, tools }: { data: Portfolio; home: 
         style={{ '--p': at(values[key]), '--seuil': at(limit) } as CSSProperties} onChange={e => setValues({ ...values, [key]: Number(e.target.value) })}/></label>
   }
 
+  const chapter = (i: number, children: ReactNode) => <section className="chapter" id={'etape-' + i} aria-label={steps[i]}
+    onFocus={() => { if (step !== i) document.getElementById('etape-' + i)?.scrollIntoView() }}><div className="panel-text">{children}</div></section>
+  const open = <Link className="primary gold" to={home}>Ouvrir la plateforme<ArrowRight size={18}/></Link>
+
   return <main className="landing" tabIndex={-1}>
     <header className="mast"><Brand/>
-      <nav aria-label="Sur cette page"><a href="#fonctionnement">Fonctionnement</a><a href="#exemple">Exemple</a><a href="#essai">Essayer</a><a href="#mesures">Résultats</a></nav>
-      {tools}<Link className="primary" to={home}>Ouvrir la plateforme</Link></header>
+      <nav aria-label="Sur cette page"><a href="#exemple">Exemple</a><a href="#essai">Essayer</a><a href="#mesures">Résultats</a></nav>
+      {tools}<Link className="primary gold" to={home}>Ouvrir<span> la plateforme</span></Link></header>
 
-    <section className="hero"><Mosaic columns={44} rows={18}/>
-      <div className="hero-text">
-        <h1>Payez la bonne facture, preuve à l’appui</h1>
-        <p>Trivium AI compare la commande, la réception et la facture. Quand elles ne disent pas la même chose, elle ouvre le contrat et montre l’article qui tranche.</p>
-        <div className="calls"><Link className="primary light" to={home}>Ouvrir la plateforme<ArrowRight size={18}/></Link><a href="#exemple">Voir un exemple</a></div>
+    <div className="story" ref={track}>
+      <Film track={track} step={step} onStep={setStep}/>
+      <div className="chapters">
+        {chapter(0, <>
+          <h1>Trois pièces, une preuve</h1>
+          <p>Trivium AI compare la commande, la réception et la facture. Quand elles se contredisent, elle ouvre le contrat et montre l’article qui tranche.</p>
+          <div className="calls">{open}<a href="#etape-1">Suivre un contrôle<ArrowDown size={16}/></a></div>
+        </>)}
+        {chapter(1, <>
+          <h2>Chaque valeur est lue à sa place</h2>
+          <p>Même sur une page scannée. Un montant, une date ou une quantité garde sa position, et un doute est signalé, jamais deviné.</p>
+        </>)}
+        {chapter(2, <>
+          <h2>Un écart se voit tout de suite</h2>
+          <p>Les trois pièces s’alignent, ligne par ligne. Le calcul est exact et ne passe jamais par l’IA.</p>
+          <dl className="gaps">{['Prix du roulement', 'Quantité de joints'].map((name, i) => <div key={name}><dt>{name}</dt><dd>{gaps(start)[i].value}<small>{gaps(start)[i].answer}</small></dd></div>)}</dl>
+        </>)}
+        {chapter(3, <>
+          <h2>Le contrat tranche</h2>
+          <blockquote>« {citation.quote} »</blockquote>
+          <p>Article {citation.clause_number}, page {citation.page}. Sans phrase retrouvée mot pour mot, l’agent n’a pas le droit de conclure.</p>
+        </>)}
+        {chapter(4, <>
+          <h2>Une personne décide</h2>
+          <p>La plateforme réunit les preuves et prépare le courrier. Rien n’est payé ni envoyé sans vous.</p>
+          <div className="calls">{open}</div>
+        </>)}
       </div>
-      <figure className="hero-card" aria-label="Exemple de contrôle">
-        <figcaption>Roulement à billes, prix unitaire</figcaption>
-        <dl><div><dt>Commandé</dt><dd>{price.cells.purchase_order?.text} €</dd></div><div data-off><dt>Facturé</dt><dd>{price.cells.invoice?.text} €</dd></div><div><dt>Écart</dt><dd>{gaps(start)[0].value}</dd></div></dl>
-        <blockquote>« {citation.quote} »</blockquote><small>Contrat, article {citation.clause_number}, page {citation.page}</small>
-        <p className="badge big" data-tone="red">Écart à contester</p>
-      </figure>
-    </section>
+      <nav className="route" aria-label="Étapes du contrôle"><ol>{steps.map((name, i) =>
+        <li key={name}><a href={'#etape-' + i} aria-current={step === i ? 'step' : undefined}>{name}</a></li>)}</ol></nav>
+    </div>
 
-    <section className="band" id="fonctionnement"><h2>Un contrôle en quatre étapes</h2>
-      <ol className="chevrons">{steps.map(([Icon, name, text], i) => <li key={name}><div><Icon size={20}/><b>{i + 1}. {name}</b></div><p>{text}</p></li>)}</ol>
-    </section>
-
-    <section className="band pale" id="exemple"><h2>Chaque écart est montré avec sa preuve</h2>
-      <p>Voici le résultat d’un vrai contrôle, sur un dossier fictif : la valeur imprimée sur chaque pièce, le calcul, puis l’article du contrat.</p>
+    <section className="band pale" id="exemple"><h2>Ouvrez un écart, voyez sa preuve</h2>
+      <p>Voici le résultat d’un vrai contrôle, sur un dossier fictif : les trois pages, la valeur imprimée, le calcul, puis l’article du contrat.</p>
       <Checks rows={rows} report={report} currency="EUR" load={images} ids={Object.fromEntries(order.map(k => [k, k]))}/>
     </section>
 
@@ -95,9 +110,9 @@ export default function Landing({ data, home, tools }: { data: Portfolio; home: 
         <p>{wrong ? 'La facture ne doit pas être payée telle quelle. La plateforme prépare le courrier au fournisseur.' : 'La facture peut être approuvée. La décision reste à une personne.'}</p></div></div>
     </section>
 
-    <section className="band navy" id="mesures"><h2>Des résultats mesurés, limites comprises</h2>
+    <section className="band night" id="mesures"><h2>Des résultats mesurés, limites comprises</h2>
       <ul className="measures">{measures.map(([n, text]) => <li key={n}><strong>{n}</strong><span>{text}</span></li>)}</ul>
-      <Link to="/qualite">Voir toutes les mesures et leurs limites</Link>
+      <div className="calls">{open}<Link to="/qualite">Voir toutes les mesures et leurs limites</Link></div>
     </section>
 
     <footer className="foot"><Brand/><p>Projet du module Technologies avancées de l’IA, ENSA Al Hoceima, 2026-2027. Les dossiers présentés sont fictifs.</p></footer>

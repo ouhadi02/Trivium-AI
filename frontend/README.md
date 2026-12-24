@@ -24,7 +24,9 @@ Vite transmet `/api` et `/auth` au port 8003. Ne jamais préfixer un secret par 
 | `src/Parcours.tsx`, `Reading.tsx`, `ReviewPanel.tsx` | Étapes suivies, lecture d'une pièce, décision |
 | `src/Assistant.tsx` | Questions sur les dossiers et les contrats, avec leurs preuves |
 | `src/Quality.tsx` | Mesures de l'IA, lues dans `evaluation/results` |
-| `src/Landing.tsx` | Présentation |
+| `src/Insights.tsx` | Synthèses du tableau de bord : montants, écarts, lecture des pièces, export pour un tableur |
+| `src/Scene.tsx` | Les trois pièces animées : lecture, cadre sur la valeur, fil entre les valeurs qui se contredisent |
+| `src/Landing.tsx`, `Film.tsx` | Présentation, et le film que le défilement fait avancer ([comment il est fait](./film/README.md)) |
 | `src/style.css` | Toutes les couleurs et tous les styles |
 | `src/api/http.ts` | Tous les appels à la plateforme |
 | `src/api/schemas.ts`, `src/data/demo.json` | Générés par `scripts/build_demo_data.py` |
@@ -35,8 +37,8 @@ Vite transmet `/api` et `/auth` au port 8003. Ne jamais préfixer un secret par 
 - Quatre situations, toujours dans le même ordre : à contester, à vérifier, à traiter, prêt à approuver.
 - Un dossier avance en quatre étapes : pièces, contrôle, rapport et courrier, décision.
 - Les écarts d'abord, avec la valeur imprimée, le calcul et l'article du contrat. Ce qui concorde est replié.
-- L'orange signale un écart, le doré un doute, le vert ce qui concorde. La couleur double toujours un mot.
-- Aucune animation, sauf l'indicateur d'attente.
+- Le rouge signale un écart, l'ambre un doute, le vert ce qui concorde. L'or désigne l'action principale. La couleur double toujours un mot.
+- Une animation montre toujours une preuve : la page lue, la valeur trouvée, l'écart entre deux pièces. Elle se joue une fois, peut se revoir, et disparaît si la personne préfère moins de mouvement.
 
 ## Règles suivies
 

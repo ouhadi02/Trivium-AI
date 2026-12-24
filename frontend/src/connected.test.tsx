@@ -200,6 +200,6 @@ it('filtre sans bouton, garde le compte des autres situations et ouvre un dossie
   expect(screen.getByRole('button', { name: /À traiter ?1/ })).toBeTruthy()
   fireEvent.change(screen.getByLabelText('Fournisseur'), { target: { value: 'Atl' } })
   await waitFor(() => expect(request.mock.calls.some(([url]) => url.includes('fournisseur=Atl') && !url.includes('etat='))).toBe(true))
-  fireEvent.click(screen.getByText('Cèdre').closest('tr')!.lastElementChild!)
+  fireEvent.click(screen.getByRole('table').querySelector('[href$="/c"]')!.closest('tr')!.lastElementChild!)
   await waitFor(() => expect(request.mock.calls.some(([url]) => url.endsWith('/dossiers/c'))).toBe(true))
 })
