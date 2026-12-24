@@ -266,7 +266,7 @@ table small {display:block;margin-top:2px;font-weight:400}
 .sources button {font-size:14px;padding:5px 10px;text-align:left}
 .evidence {min-width:0}
 .evidence .plain {white-space:pre-line}
-.evidence>a {display:inline-block;margin-top:12px}
+.evidence>a {display:block;width:fit-content;margin-top:12px}
 .page-view figcaption {display:grid;gap:3px;margin-bottom:10px}
 .page-view>div {position:relative;border:1px solid var(--line);background:#fff}
 .page-view img {display:block;width:100%}

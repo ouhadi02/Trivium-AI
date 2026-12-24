@@ -89,11 +89,11 @@ function Draft({ objet, corps }: { objet: string; corps: string }) {
 
 function Evidence({ source, load }: { source: Source; load: ReturnType<typeof usePages> }) {
   return <aside className="evidence" aria-label="Preuve choisie">
-    {source.extraits.map(e => <blockquote key={e}>« {e} »</blockquote>)}
+    {source.extraits.map(e => <blockquote key={e}>{e.includes('«') ? e.replace(/^- /, '') : `« ${e.replace(/^- /, '')} »`}</blockquote>)}
     {source.piece_id && source.page != null ? <Page load={load} piece={source.piece_id} page={source.page} zones={source.zones} title={source.titre}>
       {!source.zones.length && source.genre === 'contrat' && <small>Le passage n’a pas pu être surligné sur l’image.</small>}</Page>
       : <><b>{source.titre}</b>{!source.extraits.length && <p className="plain">{source.texte}</p>}</>}
-    {source.dossier_id && <Link to={'/dossiers/' + source.dossier_id}>Ouvrir le dossier</Link>}
+    {source.dossier_id && <Link className="button" to={'/dossiers/' + source.dossier_id}>Ouvrir le dossier</Link>}
   </aside>
 }
 
