@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Copy, SendHorizontal } from 'lucide-react'
 import type { Contract, HttpApi, Reply, Scope, Source, Summary } from './api/http'
-import type { Petal } from './engraving'
-import Gravure from './Gravure'
 import { Page, usePages } from './pages'
 import { Remote, useAction } from './remote'
 import Head from './Head'
@@ -20,32 +18,10 @@ export const questionsFor = (scope: Scope) => scope.dossier
   : scope.contrat ? ['Quel est le délai de paiement ?', 'De combien le prix peut-il augmenter ?', 'Quelle pénalité en cas de retard de livraison ?', 'Comment résilier le contrat ?']
   : ['Combien de dossiers attendent une décision ?', 'Quel dossier a le montant le plus élevé ?', 'Combien a-t-on été facturé en trop au total ?', 'Comment détecte-t-on une facture en double ?']
 
-/** Un pétale par outil de l’agent. */
-const abilities: [string, string[]][] = [
-  ['Dossiers', ['lister_dossiers', 'lire_dossier']], ['Contrats', ['chercher_clause']], ['Pièces', ['relire_piece']],
-  ['Calcul', ['calculer']], ['Contrôle', ['relire', 'controler', 'repondre']], ['Courrier', ['preparer_courrier']],
-  ['Règles', ['expliquer_regle']], ['Historique', ['historique_fournisseur']],
-]
-/** Les outils servis pour une réponse se lèvent ; celui dont le dernier essai a été refusé est rouge. */
-export const toolPetals = (steps: Reply['etapes'] = []): Petal[] => abilities.map(([label, names]) => {
-  const used = steps.filter(s => names.includes(s.outil))
-  return { label, d: used.length ? Math.min(1.5, .8 + .2 * used.length) : 0, h: used.at(-1)?.refus ? 1 : 0, value: used.length > 1 ? `${used.length} fois` : undefined }
-})
-
-function Mind({ steps, busy }: { steps?: Reply['etapes']; busy: boolean }) {
-  const list = useMemo(() => toolPetals(steps), [steps])
-  const pose = useMemo(() => busy ? { open: .9, spin: 7, zoom: 2 } : { zoom: 2 }, [busy])
-  const used = list.filter(p => p.d).map(p => p.label!.toLowerCase())
-  return <figure className="mind nuit" data-busy={busy || undefined}>
-    <Gravure id="assistant" list={list} strands={12} pose={pose} tags label={used.length ? 'Outils utilisés : ' + used.join(', ') : 'Les huit outils de l’assistant'}/>
-    <figcaption>{busy ? 'L’assistant choisit ses outils.' : used.length ? 'En relief, les outils utilisés pour cette réponse.' : 'Un pétale, un outil. L’assistant choisit lesquels utiliser.'}</figcaption>
-  </figure>
-}
-
 type Turn = { question: string; answer?: Reply; failed?: boolean }
 
 /** Le dialogue : chaque réponse montre ses sources et le chemin suivi. `scope` limite de quoi l’on parle. */
-export function Talk({ api, scope, title, full = false }: { api: HttpApi; scope: Scope; title: string; full?: boolean }) {
+export function Talk({ api, scope, title }: { api: HttpApi; scope: Scope; title: string }) {
   const [turns, setTurns] = useState<Turn[]>([])
   const [text, setText] = useState('')
   const [source, setSource] = useState<Source>()
@@ -53,7 +29,7 @@ export function Talk({ api, scope, title, full = false }: { api: HttpApi; scope:
   const end = useRef<HTMLDivElement>(null)
   const load = usePages(api)
 
-  useEffect(() => { if (turns.length) end.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }) }, [turns])
+  useEffect(() => { if (turns.length) end.current?.scrollIntoView?.({ block: 'nearest' }) }, [turns])
 
   const send = (question: string) => run('L’assistant cherche, calcule, puis se relit', async () => {
     const past = turns.flatMap(t => t.answer?.trouve ? [{ question: t.question, reponse: t.answer.reponse.slice(0, 2000) }] : []).slice(-4)
@@ -70,7 +46,7 @@ export function Talk({ api, scope, title, full = false }: { api: HttpApi; scope:
     }
   })
 
-  return <div className="talk" data-open={turns.length > 0 || undefined} data-side={full || !!source || undefined}><div className="talk-main">
+  return <div className="talk" data-open={turns.length > 0 || undefined} data-side={!!source || undefined}><div className="talk-main">
     {!!turns.length && <div className="turns">
       <ol aria-live="polite">{turns.map((t, i) => <li key={i}><p className="question">{t.question}</p>
         {t.answer && <Answer answer={t.answer} chosen={source} choose={setSource}/>}</li>)}</ol>
@@ -82,12 +58,9 @@ export function Talk({ api, scope, title, full = false }: { api: HttpApi; scope:
         placeholder="Écrivez votre question"/></label>
       <button className="primary" disabled={busy || text.trim().length < 3}><SendHorizontal size={16}/>Demander</button>
     </form>
-    {!turns.length && <div className="examples">{questionsFor(scope).map(q => <button key={q} type="button" disabled={busy} onClick={() => send(q)}>{q}</button>)}</div>}
+    {!turns.length && <div className="examples"><small>Par exemple :</small>{questionsFor(scope).map(q => <button key={q} type="button" disabled={busy} onClick={() => send(q)}>{q}</button>)}</div>}
     </div>
-    {(full || source) && <div className="talk-side">
-      {full && <Mind steps={busy ? undefined : turns.at(-1)?.answer?.etapes} busy={busy}/>}
-      {source && <Evidence key={source.id + source.titre} source={source} load={load}/>}
-    </div>}
+    {source && <div className="talk-side"><Evidence key={source.id + source.titre} source={source} load={load}/></div>}
   </div>
 }
 
@@ -131,14 +104,14 @@ export default function Assistant({ api }: { api: HttpApi }) {
   const scope: Scope = params.get('dossier') ? { dossier: params.get('dossier')! } : params.get('contrat') ? { contrat: params.get('contrat')! } : {}
   const value = scope.dossier ? 'dossier=' + scope.dossier : scope.contrat ? 'contrat=' + scope.contrat : ''
   return <>
-    <Head title="Assistant" shot={3} text="Il cherche dans vos dossiers et vos contrats, calcule avec du code et montre la preuve. Sans preuve, il le dit au lieu de deviner."/>
+    <Head title="Assistant" text="Posez une question en français. La réponse cite toujours sa preuve ; sans preuve, l’assistant le dit."/>
     <Remote load={load}>{([cases, contracts]) => <>
       <label className="scope">La question porte sur
         <select value={value} onChange={e => change(new URLSearchParams(e.target.value))}>
           <option value="">Tous mes dossiers et contrats</option>
           <Options cases={cases} contracts={contracts}/>
         </select></label>
-      <Talk key={value} api={api} scope={scope} title="Votre question" full/>
+      <section className="sheet"><Talk key={value} api={api} scope={scope} title="Votre question"/></section>
     </>}</Remote>
   </>
 }

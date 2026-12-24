@@ -49,9 +49,9 @@ export default function Tools({list}:{list:Command[]}){
   },[])
   useEffect(()=>{if(dialog.current?.open)document.getElementById('cmd-'+index)?.scrollIntoView({block:'nearest'})},[index,query])
   return <div className="tools">
-    <button aria-label="Rechercher une commande" aria-keyshortcuts="Control+k Meta+k" onClick={open}><Search size={16}/><span>Rechercher</span><kbd>Ctrl K</kbd></button>
+    <button aria-label="Rechercher une page" aria-keyshortcuts="Control+k Meta+k" onClick={open}><Search size={16}/><span>Rechercher</span><kbd>Ctrl K</kbd></button>
     <button aria-label={label} title={label} onClick={changeTheme}>{dark?<Sun size={18}/>:<Moon size={18}/>}</button>
-    <dialog ref={dialog} aria-label="Palette de commandes"
+    <dialog ref={dialog} aria-label="Recherche rapide"
       onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();dialog.current?.close()}}}
       onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
       <div className="palette"><div className="searchline"><Search size={20}/>

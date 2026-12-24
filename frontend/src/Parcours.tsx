@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { choices, pieces, type HttpApi, type Kind, type Piece } from './api/http'
@@ -8,8 +8,6 @@ import { contractCheck, exactFormula, explain, findingChip, sentence, summary, v
 import { missing, Remote, timestamp } from './remote'
 import Reading from './Reading'
 import Head from './Head'
-
-const LiasseViewer = lazy(() => import('./LiasseViewer'))
 
 const seconds = (ms?: number | null) => ms == null ? null : ms < 1000 ? '< 1 s' : (ms / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' s'
 const decimal = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -30,7 +28,7 @@ export default function Parcours({ api }: { api: HttpApi }) {
     return { ...data, read: documents.map((piece, i) => ({ piece, result: extractions[i] })) }
   }, [api, id])
   return <>
-    <div className="case-links nuit"><Link to={'/dossiers/' + id}><ArrowLeft size={16}/>Retour au dossier</Link></div>
+    <nav className="crumbs"><Link to={'/dossiers/' + id}><ArrowLeft size={16}/>Retour au dossier</Link></nav>
     {reading && <Reading api={api} piece={reading} close={() => setReading(undefined)}/>}
     <Remote load={load}>{({ item, progress, history, report, read }) => {
       const trace = (name: string) => report?.trace?.find(t => t.agent_name.startsWith(name))
@@ -41,7 +39,7 @@ export default function Parcours({ api }: { api: HttpApi }) {
       const checked = report?.findings.filter(f => f.contract_analysis) ?? []
       const decision = history.decisions.filter(d => d.report_version === item.version).at(-1)
       return <>
-        <Head title="Parcours du dossier" shot={2} text={`${item.supplier}. Ce que la plateforme a fait, étape par étape, avec ses vrais résultats.`}/>
+        <Head title="Détail du traitement" text={`${item.supplier}. Ce que la plateforme a fait, étape par étape, avec ses vrais résultats.`}/>
         <ol className="parcours">
           <Stage title="Lire les pièces" how="Lecture du texte ou OCR, puis règles et modèle entraîné"
             time={reader.length ? seconds(reader.reduce((a, b) => a + b, 0)) : null} done={!!read.length}>
@@ -51,7 +49,6 @@ export default function Parcours({ api }: { api: HttpApi }) {
           </Stage>
 
           <Stage title="Comparer commande, réception et facture" how="Calcul exact par des règles, sans IA" entry={trace('A2')} done={!!report}>
-            {report && <Suspense fallback={null}><LiasseViewer api={api} read={read}/></Suspense>}
             {!report ? <Waiting/> : !report.findings.length ? <p>Prix, quantités et dates concordent.</p> :
               <ul className="found">{report.findings.map(f => <li key={f.discrepancy_id}>
                 <b>{findingChip(f)}</b><p>{explain(f)}</p><code>{exactFormula(f, item.devise)}</code></li>)}</ul>}

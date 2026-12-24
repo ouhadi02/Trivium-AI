@@ -20,7 +20,7 @@ const parts = [['lecture', 'Lecture'], ['entrainement', 'Entraînement'], ['rech
 export default function Quality({ api }: { api: HttpApi }) {
   const load = useCallback(() => api.quality(), [api])
   return <>
-    <Head title="Qualité de l’IA" shot={1} text="Ce que chaque partie réussit et rate, mesuré sur des documents dont on connaît la bonne réponse."/>
+    <Head title="Qualité de l’IA" text="Ce que chaque partie réussit et rate, mesuré sur des documents dont on connaît la bonne réponse."/>
     <nav className="contents" aria-label="Parties mesurées">{parts.map(([id, label]) => <a key={id} href={'#' + id}>{label}</a>)}</nav>
     <Remote load={load}>{data => <div className="quality">
       <Extraction data={data}/><Training data={data.entrainement}/><Search data={data.recherche} real={data.recherche_reelle}/><RealSearch data={data.recherche_reelle}/><Translated data={data.recherche_traduite}/><Agent data={data.agent} again={data.agent_verifie} before={data.agent_verifie_avant}/><Study data={data.etude_agent}/><Assistant data={data.assistant} before={data.assistant_avant}/><Answers data={data.reponses}/>

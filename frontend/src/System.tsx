@@ -53,7 +53,7 @@ export function HealthView({ api }: { api: HttpApi }) {
   const [count, setCount] = useState(0)
   const load = useCallback(() => api.health(), [api, count])
   return <>
-    <Head title="État du système" shot={0} text="Mesuré à l’ouverture de cette page, service par service.">
+    <Head title="État du système" text="Mesuré à l’ouverture de cette page, service par service.">
       <button onClick={() => setCount(n => n + 1)}><RotateCcw size={16}/>Vérifier à nouveau</button>
     </Head>
     <Remote load={load}>{health => <>
@@ -63,8 +63,8 @@ export function HealthView({ api }: { api: HttpApi }) {
       </p>}
       <div className="services">
         {health.base && health.stockage && <section className="sheet"><h2>Base et fichiers</h2><p>Garde les dossiers, le journal et les PDF d’origine</p>
-          <div className="flow"><span className="badge green">Base en marche</span>
-            <span className={'badge ' + (health.stockage.disponible ? 'green' : 'red')}>{health.stockage.disponible ? 'Fichiers accessibles' : 'Fichiers inaccessibles'}</span></div>
+          <div className="flow"><span className="badge" data-tone="green">Base en marche</span>
+            <span className="badge" data-tone={health.stockage.disponible ? 'green' : 'red'}>{health.stockage.disponible ? 'Fichiers accessibles' : 'Fichiers inaccessibles'}</span></div>
           <dl className="facts"><div><dt>Temps de réponse</dt><dd>{health.base.delai_ms < 1 ? 'moins de 1 ms' : health.base.delai_ms + ' ms'}</dd></div>
             <div><dt>Place libre</dt><dd>{health.stockage.libre_go == null ? missing : health.stockage.libre_go.toLocaleString('fr-FR') + ' Go'}</dd></div></dl>
         </section>}
@@ -73,8 +73,8 @@ export function HealthView({ api }: { api: HttpApi }) {
         return <section key={s.service} className="sheet">
           <h2>{text.name}</h2><p>{text.role}</p>
           <div className="flow">
-            <span className={'badge ' + (s.disponible ? 'green' : 'red')}>{s.disponible ? 'En marche' : 'Arrêté'}</span>
-            {s.disponible && <span className={'badge ' + mode.tone}>{mode.label}</span>}
+            <span className="badge" data-tone={s.disponible ? 'green' : 'red'}>{s.disponible ? 'En marche' : 'Arrêté'}</span>
+            {s.disponible && <span className="badge" data-tone={mode.tone}>{mode.label}</span>}
           </div>
           {s.disponible && <dl className="facts">
             <div><dt>Temps de réponse</dt><dd>{s.delai_ms} ms</dd></div>
@@ -95,7 +95,7 @@ const percent = (v?: string) => v == null ? missing : v.replace('.', ',') + ' %'
 export function RulesView({ api }: { api: HttpApi }) {
   const load = useCallback(() => api.health(), [api])
   return <>
-    <Head title="Règles et tolérances" shot={3} text="Seuils réellement appliqués par le service d’audit. Les calculs sont exacts et ne passent jamais par l’IA."/>
+    <Head title="Règles appliquées" text="Seuils réellement appliqués par le service d’audit. Les calculs sont exacts et ne passent jamais par l’IA."/>
     <Remote load={load}>{health => {
       const t = health.services.find(s => s.service === 'rapprochement')?.ia.tolerances
       if (!t) return <p role="alert">Le service d’audit ne communique pas ses seuils. Consultez l’<Link to="/sante">état du système</Link>.</p>

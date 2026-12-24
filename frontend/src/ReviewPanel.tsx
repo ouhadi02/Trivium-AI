@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
 import Precedents from './Precedents'
-import { Seal } from './Seal'
 import { choices, type Correction, type Detail, type HttpApi, type Review } from './api/http'
 import { missing, Remote, timestamp, useAction } from './remote'
 
@@ -9,6 +8,9 @@ const meanings: Record<Review['decision'], string> = {
   rejeter: 'La facture est refusée, le motif explique pourquoi.',
   demander_verification: 'Une information doit être confirmée avant de trancher.',
 }
+
+const tones = { approuver: 'green', rejeter: 'red', demander_verification: 'amber' } as const
+const done: Record<Review['decision'], string> = { approuver: 'Approuvée', rejeter: 'Rejetée', demander_verification: 'Vérification demandée' }
 
 type Props = {
   api: HttpApi
@@ -53,7 +55,6 @@ export default function ReviewPanel({ api, item, history, allowed, refresh }: Pr
   const [edit, setEdit] = useState(false)
   const [corrections, update] = useState<Correction[]>([])
   const attempt = useRef({ payload: '', key: '' })
-  const [saved, setSaved] = useState('')
   return <>
     {allowed && <form className="sheet stack review-decision" onSubmit={e => {
       e.preventDefault()
@@ -66,18 +67,18 @@ export default function ReviewPanel({ api, item, history, allowed, refresh }: Pr
         if (!review.motif) throw Error('Indiquez le motif de la décision.')
         const payload = JSON.stringify(review)
         if (payload !== attempt.current.payload) attempt.current = { payload, key: crypto.randomUUID() }
-        setSaved((await api.decide(item.id, item.version, attempt.current.key, review)).id)
+        await api.decide(item.id, item.version, attempt.current.key, review)
         form.reset()
         setEdit(false)
         update([])
         refresh()
       })
     }}>
-      <h2>Décision de l’approbateur <small>rapport, version {item.version}</small></h2>
+      <h2>Votre décision</h2>
       <fieldset className="choices"><legend className="sr-only">Décision</legend>
         {(Object.keys(choices) as Review['decision'][]).map(k => <label key={k} data-choice={k}>
           <input type="radio" name="decision" value={k} required/><b>{choices[k]}</b><small>{meanings[k]}</small></label>)}</fieldset>
-      <label>Motif obligatoire<textarea name="motif" required maxLength={4000}/></label>
+      <label>Motif obligatoire<textarea placeholder="Expliquez votre choix en une phrase." name="motif" required maxLength={4000}/></label>
       {!edit ? <button type="button" onClick={() => setEdit(true)}>Ajouter des corrections</button> :
         <Corrections api={api} item={item} update={update}/>}
       {notice}
@@ -86,7 +87,7 @@ export default function ReviewPanel({ api, item, history, allowed, refresh }: Pr
     <Precedents api={api} id={item.id}/>
     <section className="sheet" id="historique"><h2>Historique des décisions</h2>
       {!history.decisions.length && <p>Aucune décision enregistrée.</p>}
-      {history.decisions.map(d => <article key={d.id}><Seal decision={d.decision} fresh={d.id === saved}/><div><b>{choices[d.decision]}</b>
+      {history.decisions.map(d => <article key={d.id}><div><span className="badge" data-tone={tones[d.decision]}>{done[d.decision]}</span>
         <p>{timestamp(d.created_at)}, rapport version {d.report_version}</p><p>{d.motif}</p>
         {d.corrections.map(c => <p key={c.document_id + c.field_path}>{c.field_path} : {c.ancienne ?? missing} → {c.nouvelle ?? missing}</p>)}
       </div></article>)}

@@ -1,10 +1,10 @@
 import type { AuditReport, DateField, ExtractionResult, Finding, GoodsReceivedNote, Invoice, PurchaseOrder, TextField } from './api/schemas'
 import { displayAmount } from './amount'
 import { findingChip, labels } from './findings'
-import type { Petal } from './engraving'
-import type { PageKey } from './liasse'
 import { date } from './model'
 
+export type PageKey = 'purchase_order' | 'goods_received_note' | 'invoice'
+export const order: PageKey[] = ['purchase_order', 'goods_received_note', 'invoice']
 export type Pages = Partial<Record<PageKey, ExtractionResult | null>>
 /** L’endroit imprimé d’une valeur, en pourcentage de sa page. */
 export type Place = { piece: PageKey; page: number; left: number; top: number; width: number; height: number }
@@ -18,7 +18,6 @@ export type Control = {
   verdict: string
   tone: 'green' | 'amber' | 'red' | 'grey'
   finding?: Finding
-  petal: Petal
 }
 
 const n = (value: string) => value.replace('.', ',')
@@ -36,14 +35,6 @@ export function ruling(f: Finding, values?: Record<string, string>): Pick<Contro
     case 'no_relevant_clause': return { verdict: 'Le contrat n’en parle pas', tone: 'amber' }
     default: return { verdict: 'À régler', tone: 'red' }
   }
-}
-
-/** La force du relief : la taille de l’écart. La couleur : la réponse du contrat. */
-export function relief(f: Finding, tone: Control['tone']): Pick<Petal, 'd' | 'h'> {
-  const { delta_percent: percent, delay_days: days } = f.deltas
-  const size = f.type === 'late_delivery' ? Number(days ?? 5) / 5 : Number(percent ?? 10) / (f.type === 'price_variance' ? 5 : 10)
-  const d = Math.min(2.2, Math.max(.6, size))
-  return tone === 'green' ? { d: d * .5, h: 0 } : { d, h: tone === 'amber' ? .45 : 1 }
 }
 
 function cell(pages: Pages, piece: PageKey, field: TextField | DateField | null | undefined, write: (v: string) => string): Cell | undefined {
@@ -74,8 +65,7 @@ export function controls(pages: Pages, report: Pick<AuditReport, 'findings' | 'c
     const answer = finding ? ruling(finding, report.contract_penalties?.[finding.discrepancy_id])
       : complete ? { verdict: 'Rien à signaler', tone: 'green' as const } : { verdict: 'Valeur absente', tone: 'grey' as const }
     const gap = finding ? findingChip(finding).replace(/^\S+ (?=\+)/, '') : complete ? '0' : ''
-    rows.push({ id, name, detail, cells, gap, finding, ...answer,
-      petal: { ...finding ? relief(finding, answer.tone) : { d: 0, h: 0 }, label: detail ? `${name}, ${detail[0].toLowerCase()}${detail.slice(1)}` : name, value: gap } })
+    rows.push({ id, name, detail, cells, gap, finding, ...answer })
   }
 
   const all = [...po?.lines ?? [], ...invoice?.lines ?? [], ...grn?.lines ?? []]
@@ -100,10 +90,4 @@ export function controls(pages: Pages, report: Pick<AuditReport, 'findings' | 'c
   // Doublon, total faux, ligne sans référence : un contrôle de plus par écart restant.
   for (const f of [...left]) add(f.discrepancy_id, labels[f.type] ?? f.type, f.line_reference ?? '', {}, [], x => x === f)
   return rows
-}
-
-/** Pour une liste, où seuls les totaux sont connus : trois pétales, prix, quantité et retard. */
-export function summaryPetals(types: number[], status: string): Petal[] {
-  const h = status.includes('non justifié') ? 1 : status.includes('justifié') ? 0 : .45
-  return [0, 1, 2].map(i => ({ d: types[i] ? Math.min(2, .8 + .3 * types[i]) : 0, h: types[i] ? h : 0 }))
 }

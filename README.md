@@ -3,14 +3,14 @@
 ![Offline Sovereign](https://img.shields.io/badge/Deployment-100%25%20Offline%20On--Premise-0F172A?style=flat-square)
 ![Hardware Budget](https://img.shields.io/badge/Hardware-8%20GB%20VRAM%20%7C%2016%20GB%20RAM-2563EB?style=flat-square)
 ![Python](https://img.shields.io/badge/Backend-Python%20%7C%20FastAPI%20%7C%20PostgreSQL%20pgvector-16A34A?style=flat-square)
-![Frontend](https://img.shields.io/badge/Frontend-React%2019%20%7C%20TypeScript%20%7C%20Three.js-0284C7?style=flat-square)
+![Frontend](https://img.shields.io/badge/Frontend-React%2019%20%7C%20TypeScript%20%7C%20Tailwind-0284C7?style=flat-square)
 ![Tests](https://img.shields.io/badge/Automated%20Tests-GitHub%20Actions-15803D?style=flat-square)
 
 **Trivium AI** is a **100% local and sovereign** Accounts Payable (AP) auditing and contract verification platform. It automates three-way matching (**Invoice ↔ Purchase Order ↔ Goods Received Note**) and verifies every financial discrepancy directly against supplier contracts with verbatim, page-level citations — without sending a single byte of sensitive financial data to external cloud AI APIs.
 
-![The landing page: scrolling moves one camera through the five steps of a check](./docs/images/accueil.png)
+![The dashboard: four situations, and what to do now](./docs/images/tableau.png)
 
-| A case: the red petal is the refused line, with its proof on the right | The assistant: a short answer, and the clause that proves it |
+| A case: the verdict, then each gap with its printed proof, calculation and contract clause | The assistant: a short answer, and the clause that proves it |
 | :---: | :---: |
 | ![A case in Trivium AI](./docs/images/dossier.png) | ![The Trivium assistant](./docs/images/assistant.png) |
 
@@ -33,7 +33,7 @@ Finance teams can miss unit-price overbilling, quantity discrepancies against wa
 - **Bounded Audit Agent (`LangGraph`):** For each discrepancy, a local model chooses its tools: search a clause, re-read a page, recompute, compare past invoices. The code does every calculation, refuses a value that is not written in the contract, and sends the case to a person when evidence is missing ([design and measure](./docs/agent.md)).
 - **Trivium Assistant (`LangGraph`):** Ask about a case, a contract or the whole portfolio in plain language. The model picks its tools, the code reads, computes and checks: every figure and quote must exist in what the tools returned, a second pass re-reads the answer, and each source opens at its place on the page. It sees only what the user's role allows, and says when nothing proves an answer ([design and measure](./docs/assistant.md)).
 - **MCP Connector:** Another program, such as VS Code, can list cases, read an audit or ask the assistant with the same access rules, and no tool to decide ([setup](./docs/connecteur-mcp.md)).
-- **One Engraving per Case:** Each case gets a 3D guilloche, like the fine pattern of a banknote, drawn from its own checks: one petal per check, broken where a value does not match. The audit table next to it always gives the same information in words ([how it is drawn](./frontend/README.md)).
+- **An Interface That Says What to Do:** Four situations in plain words (to contest, to verify, to complete, ready to approve), one next step per case, and every gap shown with its printed value, its calculation and the contract clause ([how it is built](./frontend/README.md)).
 - **Deterministic Multi-Agent State Machine (`A1 → A2 → [A3] → A4`):** Keeps the audit predictable by combining deterministic routing, conditional RAG invocation, per-step latency telemetry (`duration_ms`), fault isolation, and optional **Semantic Kernel** plugin integration.
 - **Adversarial AI Security & Fail-Closed Guardrails:** Tested against embedded PDF prompt injection (`CTR-INJ-001`), missing-clause abstention (`CTR-NOANS-001`), and deterministic `Decimal` overrides that prevent the LLM from excusing over-cap price hikes or unapplied late-delivery penalties.
 - **End-to-End Traceability:** Every extracted value carries its source document, page number, and bounding-box coordinates (`bbox`), allowing finance reviewers to visually inspect highlighted evidence alongside draft supplier dispute letters.
@@ -44,7 +44,7 @@ Finance teams can miss unit-price overbilling, quantity discrepancies against wa
 
 ```mermaid
 flowchart TB
-    UI["frontend (:5173)<br/>React 19 · TypeScript · Tailwind · 3D engraving and documents (Three.js)<br/>Role-Based Views: Analyste · Approbateur · Admin"]
+    UI["frontend (:5173)<br/>React 19 · TypeScript · Tailwind<br/>Role-Based Views: Analyste · Approbateur · Admin"]
     API["platform_api (:8003)<br/>FastAPI · Argon2id + HS256 JWT · RBAC · Report Versioning · Immutable Audit Log"]
     DOC["doc_service (:8001)<br/>PyMuPDF · RapidOCR ONNX (CPU) · Layout Parser · Presidio PII Masking"]
     RAG["rag_service (:8000)<br/>FastEmbed CPU · pgvector + BM25 + RRF · Ollama · Quote Verifier"]
@@ -83,7 +83,7 @@ flowchart TB
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS, Recharts, Three.js / React Three Fiber, Vitest |
+| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS, Vitest |
 | **Core Platform API** | FastAPI, SQLAlchemy 2, Alembic, PostgreSQL 16 (`psycopg3`), Argon2id, PyJWT (HS256) |
 | **Document Intelligence** | PyMuPDF, RapidOCR (PP-OCRv4 ONNX CPU), OpenCV, Presidio + spaCy PII Masking, Pydantic v2 |
 | **Contract RAG & Local AI** | FastEmbed (`paraphrase-multilingual-MiniLM-L12-v2`, CPU), `pgvector`, PostgreSQL Full-Text (`tsvector`), RRF, Ollama (`qwen2.5:7b`), LangGraph, Semantic Kernel |
@@ -103,7 +103,7 @@ Each part is measured on its own, on documents whose right answer is known. Most
 | **Audit agent (`ia`)** | **201 pytest, with a scripted model** | 48 hand-labelled discrepancies on 8 synthetic contracts: 46 right verdicts, 1 wrongly accepted, against 30 and 3 for the fixed steps. After one more rule, on 27 new discrepancies: 26 right, 0 wrongly accepted ([limits](./docs/agent.md#mesure)) |
 | **Assistant (`ia`)** | same suite | 61 frozen questions: 52 right answers, 6 false statements, against 31 and 9 for its first version ([limits](./docs/assistant.md#mesure)) |
 | **Platform (`platform_api`)** | **56 pytest** | Roles, versions, audit log, access from outside |
-| **Frontend (`frontend`)** | **71 Vitest, strict TypeScript** | No type error |
+| **Frontend (`frontend`)** | **60 Vitest, strict TypeScript** | No type error |
 
 ---
 
@@ -177,7 +177,7 @@ powershell -ExecutionPolicy Bypass -File scripts\run-all-tests.ps1 -Notify
 | **`rag_service`** | `:8000` | [`rag_service/README.md`](./rag_service/README.md) · [`docs/01–06`](./rag_service/docs/) — ADRs, chunking, hybrid RRF, security & benchmarks |
 | **`reconciliation_service`** | `:8002` | [`reconciliation_service/README.md`](./reconciliation_service/README.md) — `Decimal` engine, A1–A4 state machine, fixtures |
 | **`platform_api`** | `:8003` | [`platform_api/README.md`](./platform_api/README.md) — Auth/RBAC, Alembic migrations, audit triggers |
-| **`frontend`** | `:5173` | [`frontend/README.md`](./frontend/README.md) — React 19 UI, case engraving, audit table |
+| **`frontend`** | `:5173` | [`frontend/README.md`](./frontend/README.md) — React 19 UI, screens and rules |
 
 ---
 

@@ -48,14 +48,13 @@ it('présente les valeurs exactes des écarts de démonstration', async () => {
   ])
   expect(Object.values(rows[4].cells).map(c => c.text)).toEqual(['100', '100', '110'])
   expect(rows[0].cells.invoice!.text).toBe('12,50')
-  // Chaque valeur garde sa place sur la page, et seuls les écarts déforment la gravure.
+  // Chaque valeur garde sa place sur la page.
   for (const r of rows) for (const c of Object.values(r.cells)) expect(c.place!.left + c.place!.width).toBeLessThanOrEqual(100)
-  expect(rows.map(r => r.petal.d > 0)).toEqual(rows.map(r => !!r.finding))
 })
 it('signale une valeur absente et garde un écart sans ligne', async () => {
   const { docs, report } = await demoPortfolio()
   const lonely = { ...report.findings[0], discrepancy_id: 'D-9', type: 'duplicate_invoice', line_reference: null, contract_analysis: null, deltas: {} } as never
   const rows = controls({ ...docs, goods_received_note: null }, { findings: [lonely], contract_penalties: {} }, 'EUR')
-  expect(rows.find(r => r.id === 'quantite-VIS-M8-30')).toMatchObject({ verdict: 'Valeur absente', tone: 'grey', gap: '', petal: { d: 0 } })
-  expect(rows.at(-1)).toMatchObject({ id: 'D-9', verdict: 'À régler', tone: 'red', petal: { h: 1 } })
+  expect(rows.find(r => r.id === 'quantite-VIS-M8-30')).toMatchObject({ verdict: 'Valeur absente', tone: 'grey', gap: '' })
+  expect(rows.at(-1)).toMatchObject({ id: 'D-9', verdict: 'À régler', tone: 'red' })
 })

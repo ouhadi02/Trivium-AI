@@ -53,7 +53,7 @@ function start(role: string, path: string, mode = 'reelle', change = {}) {
 }
 async function open(role: string) {
   const request = start(role, '/dossiers/abc')
-  await screen.findByText('Test')
+  await screen.findByRole('heading', { name: 'Test' })
   return request
 }
 
@@ -64,7 +64,7 @@ it.each(['analyste', 'admin'])('autorise le traitement sans décision pour %s', 
   fireEvent.click(screen.getByRole('button', { name: 'Décision' }))
   expect(screen.queryByLabelText('Motif obligatoire')).toBeNull()
   // Dernière étape : rien ne ramène au début.
-  expect(screen.getAllByRole('button', { name: /^(Table d’audit|Pièces|Rapport et courrier|Décision)$/ })).toHaveLength(4)
+  expect(screen.getAllByRole('button', { name: /^(Pièces|Contrôle|Rapport et courrier|Décision)$/ })).toHaveLength(4)
 })
 it('réserve la revue à l’approbateur et transmet le champ extrait avec sa valeur initiale', async () => {
   const request = await open('approbateur')
@@ -98,7 +98,7 @@ it('garde le menu quand une page ne peut pas s’afficher', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   start('analyste', '/cockpit', 'reelle', { types: undefined })
   expect((await screen.findByRole('alert')).textContent).toContain('Vos dossiers sont intacts')
-  expect(screen.getByRole('link', { name: 'Nouveau dossier' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Dossiers' })).toBeTruthy()
   vi.restoreAllMocks()
 })
 it('affiche les seuils communiqués par le service d’audit', async () => {
@@ -183,7 +183,7 @@ it('n’attribue pas la synthèse simulée à une IA', () => {
   expect(screen.getByText(/Rédigée avec qwen2.5:7b/)).toBeTruthy()
 })
 
-it('filtre sans bouton, garde le compte des autres statuts et ouvre un dossier par sa ligne', async () => {
+it('filtre sans bouton, garde le compte des autres situations et ouvre un dossier par sa ligne', async () => {
   const row = (id: string, supplier: string, status: string, amount: number) => ({ id, supplier, status, amount, date: '2026-12-20', devise: 'MAD', contrat: 'C-' + id,
     version: 1, risk: null, penalty: null, types: [0, 0, 0], fields: 0, uncertain: 0, affectation_id: 'user' })
   const rows = [row('a', 'Zellige', 'À vérifier', 900), row('b', 'Atlas', 'À traiter', 200), row('c', 'Cèdre', 'À vérifier', 500)]
@@ -191,15 +191,15 @@ it('filtre sans bouton, garde le compte des autres statuts et ouvre un dossier p
     : path.includes('/sante') ? health('reelle') : { items: rows, total: 3 }))
   vi.stubGlobal('fetch', request)
   render(<MemoryRouter initialEntries={['/dossiers']}><Connected/></MemoryRouter>)
-  const names = () => [...document.querySelectorAll('.case-link b')].map(b => b.textContent)
+  const names = () => [...document.querySelectorAll('.case-link')].map(b => b.textContent)
   await waitFor(() => expect(names()).toEqual(['Zellige', 'Atlas', 'Cèdre']))
   fireEvent.click(screen.getByRole('button', { name: 'Montant HT' }))
   expect(names()).toEqual(['Atlas', 'Cèdre', 'Zellige'])
-  fireEvent.click(screen.getByRole('button', { name: /2 ?À vérifier/ }))
+  fireEvent.click(screen.getByRole('button', { name: /À vérifier ?2/ }))
   expect(names()).toEqual(['Cèdre', 'Zellige'])
-  expect(screen.getByRole('button', { name: /1 ?À traiter/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /À traiter ?1/ })).toBeTruthy()
   fireEvent.change(screen.getByLabelText('Fournisseur'), { target: { value: 'Atl' } })
-  await waitFor(() => expect(request.mock.calls.some(([url]) => url.includes('fournisseur=Atl') && !url.includes('statut='))).toBe(true))
+  await waitFor(() => expect(request.mock.calls.some(([url]) => url.includes('fournisseur=Atl') && !url.includes('etat='))).toBe(true))
   fireEvent.click(screen.getByText('Cèdre').closest('tr')!.lastElementChild!)
   await waitFor(() => expect(request.mock.calls.some(([url]) => url.endsWith('/dossiers/c'))).toBe(true))
 })

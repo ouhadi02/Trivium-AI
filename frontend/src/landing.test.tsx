@@ -1,11 +1,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 import { demoPortfolio } from './api'
 import Landing from './Landing'
 
-beforeEach(() => vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} }))
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(cleanup)
 
 it('part des écarts réels du dossier de démonstration, puis recalcule avec les seuils du contrat', async () => {
   const data = await demoPortfolio()
@@ -25,11 +24,14 @@ it('part des écarts réels du dossier de démonstration, puis recalcule avec le
   fireEvent.click(screen.getByRole('button', { name: 'Tout remettre d’accord' }))
   expect(['Prix facturé', 'Quantité facturée', 'Retard'].map(shown)).toEqual(['Concorde', 'Concorde', 'Concorde'])
 })
-it('montre la preuve de la ligne choisie dans la table', async () => {
+it('ouvre la preuve de l’écart choisi et range à part ce qui concorde', async () => {
   render(<MemoryRouter><Landing data={await demoPortfolio()} home="/cockpit" tools={null}/></MemoryRouter>)
-  const proof = () => screen.getByRole('complementary', { name: 'Preuve de la ligne choisie' }).textContent
-  expect(proof()).toContain('Article 4.2')
+  const proof = (name: RegExp) => screen.getByRole('region', { name }).textContent
+  expect(screen.getByRole('heading', { name: '3 écarts trouvés' })).toBeTruthy()
+  expect(proof(/^Prix/)).toContain('Article 4.2')
+  expect(proof(/^Date de livraison/)).not.toContain('Article')
   fireEvent.click(screen.getByRole('button', { name: /Date de livraison/ }))
-  expect(proof()).toContain('5 jours')
-  expect(proof()).toContain('Article 8.1')
+  expect(proof(/^Date de livraison/)).toContain('5 jours')
+  expect(proof(/^Date de livraison/)).toContain('Article 8.1')
+  expect(screen.getByText(/contrôles? sans écart/)).toBeTruthy()
 })

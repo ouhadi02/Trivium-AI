@@ -1,31 +1,29 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Copy, Route as RouteIcon } from 'lucide-react'
+import { useCallback, useMemo, useState, useEffect } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { ArrowRight, Check, ChevronRight, Copy } from 'lucide-react'
 import { choices, pieces, type Account, type Detail, type HttpApi, type Kind, type Piece } from './api/http'
 import type { AuditReport, Invoice, PurchaseOrder } from './api/schemas'
 import { Talk } from './Assistant'
-import AuditTable from './AuditTable'
-import { controls, type Pages } from './controls'
+import Checks from './Checks'
+import { controls, order, type PageKey, type Pages } from './controls'
 import { names } from './fields'
 import { disputed, explain, labels, letter, overcharged, penalty, reserve, shown, summary, verdicts } from './findings'
-import Gravure, { Mini } from './Gravure'
-import type { Petal } from './engraving'
-import { order, type PageKey } from './liasse'
-import { date, risks } from './model'
+import { date } from './model'
 import { usePages } from './pages'
-import { amount, missing, Remote, useAction, Waiting } from './remote'
+import { amount, missing, Remote, useAction } from './remote'
 import { pieceOrder } from './Pieces'
 import Reading from './Reading'
 import ReviewPanel from './ReviewPanel'
-import { backdrop } from './Head'
+import { labelOf, toneOf } from './states'
 
 type Props = { api: HttpApi; account: Account }
 type Data = Awaited<ReturnType<HttpApi['detail']>>
-type StepKey = 'table' | 'pieces' | 'rapport' | 'decision'
+type StepKey = 'pieces' | 'controle' | 'rapport' | 'decision'
 
+/** Un dossier avance toujours dans le même ordre. */
 const STEPS: readonly { key: StepKey; label: string }[] = [
-  { key: 'table', label: 'Table d’audit' },
   { key: 'pieces', label: 'Pièces' },
+  { key: 'controle', label: 'Contrôle' },
   { key: 'rapport', label: 'Rapport et courrier' },
   { key: 'decision', label: 'Décision' },
 ]
@@ -34,10 +32,6 @@ export default function Case(props: Props) {
   const id = useParams().id!
   return <Dossier key={id} id={id} {...props}/>
 }
-
-export const tones = (status: string) => status.startsWith('Conforme') ? 'green'
-  : status.includes('non justifié') || status.startsWith('Erreur') ? 'red'
-  : status === 'À vérifier' ? 'amber' : 'blue'
 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n > 1 ? many : one}`
 
@@ -51,59 +45,39 @@ function outlook({ item, progress, history, report }: Data, decider: boolean): {
       text: 'À importer : ' + absent.map(kind => pieces[kind].toLowerCase()).join(', ') + '.', step: 'pieces', action: 'Ajouter les pièces' }
   if (!report)
     return { tone: 'blue', title: item.obsolete ? 'Une pièce a changé : le contrôle est à refaire' : 'Les quatre pièces sont là',
-      text: 'Le contrôle compare les pièces, cherche les clauses du contrat et rédige la synthèse.', step: 'pieces', action: 'Aller au contrôle' }
+      text: 'Lancez le contrôle : il compare les pièces et cherche les articles du contrat.', step: 'pieces', action: 'Voir les pièces' }
   const doubtful = progress.lecture?.reduce((sum, l) => sum + l.a_verifier, 0) ?? 0
   const decided = history.decisions.filter(d => d.report_version === item.version).at(-1)
   if (decided)
     return { tone: 'green', title: 'Décision enregistrée : ' + choices[decided.decision].toLowerCase(), text: decided.motif, step: 'decision', action: 'Voir la décision' }
-  const next = decider ? { step: 'decision' as const, action: 'Passer à la décision' } : { step: 'rapport' as const, action: 'Lire le rapport' }
   const found = disputed(report)
+  const next = decider ? { step: 'decision' as const, action: 'Passer à la décision' } : { step: 'rapport' as const, action: found.length ? 'Préparer le courrier' : 'Lire le rapport' }
   if (found.length)
-    return { tone: 'red', title: plural(found.length, 'écart') + ' à régler avant de payer', text: 'Chaque ligne en écart montre la valeur imprimée, le calcul et l’article du contrat.', ...next }
+    return { tone: 'red', title: `Ne payez pas encore\u00a0: ${plural(found.length, 'écart')} à contester`, text: 'Regardez la preuve de chaque écart ci-dessous, puis ' + (decider ? 'prenez votre décision.' : 'envoyez le courrier proposé au fournisseur.'), ...next }
   if (report.findings.length)
-    return { tone: 'amber', title: plural(report.findings.length, 'écart justifié', 'écarts justifiés') + ' par le contrat',
-      text: 'Le contrat admet ces écarts. Relisez l’article cité avant de décider.', ...next }
+    return { tone: 'amber', title: plural(report.findings.length, 'écart permis', 'écarts permis') + ' par le contrat',
+      text: 'La facture peut être acceptée. Relisez l’article cité avant de décider.', ...next }
   if (item.status === 'À vérifier')
     return { tone: 'amber', title: 'Une vérification est nécessaire', text: 'Aucun écart relevé, mais une information n’est pas assez sûre.', step: 'rapport', action: 'Lire les réserves' }
-  return { tone: 'green', title: 'Commande, réception et facture concordent', text: 'Aucun écart relevé. Il reste à décider.' + (doubtful ? ` ${plural(doubtful, 'valeur lue reste', 'valeurs lues restent')} à vérifier dans les pièces.` : ''), ...next }
+  return { tone: 'green', title: 'Tout concorde, la facture peut être approuvée', text: 'Commande, réception et facture donnent les mêmes valeurs.' + (doubtful ? ` ${plural(doubtful, 'valeur lue reste', 'valeurs lues restent')} à vérifier dans les pièces.` : ''), ...next }
 }
 
 type Loaded = Data & { read: Pages }
 
-/** Ce que la liste connaît déjà du dossier : son nom et sa gravure s’affichent sans attendre. */
-export type Preview = { supplier: string; contrat: string | null; status: string; list: Petal[] }
-const Sketch = ({ id, preview }: { id: string; preview: Preview }) => <section className="case-head nuit" style={backdrop(0)} data-waiting>
-  <div className="gravure"><Mini id={id} list={preview.list} size={240} strands={5}/></div>
-  <div className="case-name"><h1>{preview.supplier}</h1><p>Contrat {preview.contrat ?? missing}</p>
-    <span className={'badge ' + tones(preview.status)}>{preview.status.replace(' — ', ', ')}</span></div>
-  <Waiting label="Ouverture des pièces"/>
-</section>
-
-/** La gravure du dossier, ce qu’il faut en retenir, et la prochaine chose à faire. */
-function Head({ data, decider, rows, chosen, choose, go }: {
-  data: Loaded; decider: boolean; rows: ReturnType<typeof controls>; chosen?: number; choose: (i: number) => void; go: (step: StepKey) => void
-}) {
+/** Ce qu’il faut retenir du dossier, les montants en jeu et la prochaine chose à faire. */
+function Outcome({ data, decider, go }: { data: Loaded; decider: boolean; go: (step: StepKey) => void }) {
   const { item, report, progress } = data
   const view = outlook(data, decider)
   const extra = report ? overcharged(report) : 0
   const rate = report && penalty(report)
   const doubtful = progress.lecture?.reduce((sum, l) => sum + l.a_verifier, 0) ?? 0
-  const list = useMemo(() => rows.map(r => r.petal), [rows])
-  const gaps = rows.filter(r => r.finding)
-  return <section className="case-head nuit" style={backdrop(0)} data-tone={view.tone} data-empty={!report || undefined}>
-    <Gravure list={list} id={item.id} strands={12} chosen={chosen} choose={rows.length > 2 && rows.length <= 12 ? choose : undefined}
-      label={!report ? 'Gravure du dossier, avant contrôle' : gaps.length ? `Gravure du dossier : ${gaps.length} contrôle(s) en écart sur ${rows.length}` : 'Gravure du dossier : tout concorde'}/>
-    <div className="case-name">
-      <h1>{item.supplier}</h1>
-      <p>Contrat {item.contrat ?? missing}, dossier créé le {date(item.date)}{item.risk && <>, risque <b className={item.risk}>{risks[item.risk].toLowerCase()}</b></>}</p>
-      <span className={'badge ' + tones(item.status)}>{item.status.replace(' — ', ', ')}</span>
-    </div>
-    <div className="case-next"><h2>{view.title}</h2><p>{view.text}</p>
+  return <section className="outcome" data-tone={view.tone} aria-label="Situation du dossier">
+    <div className="outcome-main"><h2>{view.title}</h2><p>{view.text}</p>
       <button type="button" className="primary" onClick={() => go(view.step)}>{view.action}<ArrowRight size={16}/></button></div>
-    {report && <dl className="ledger">
+    {report && <dl>
       <div><dt>Montant de la facture, HT</dt><dd>{amount(item, 'symbol')}</dd></div>
-      <div data-tone={extra > 0 ? 'red' : undefined}><dt>Facturé en trop, HT</dt><dd>{amount({ amount: extra, devise: item.devise }, 'symbol')}</dd></div>
-      <div data-tone={rate ? 'red' : undefined}><dt>Pénalité de retard</dt><dd>{rate ? rate + ' %' : 'Aucune'}</dd></div>
+      {extra > 0 && <div data-tone="red"><dt>Facturé en trop, HT</dt><dd>{amount({ amount: extra, devise: item.devise }, 'symbol')}</dd></div>}
+      {rate && <div data-tone="red"><dt>Pénalité de retard due</dt><dd>{rate} %</dd></div>}
       <div data-tone={doubtful ? 'amber' : undefined}><dt>Valeurs lues à vérifier</dt><dd>{doubtful}</dd></div>
     </dl>}
   </section>
@@ -112,7 +86,6 @@ function Head({ data, decider, rows, chosen, choose, go }: {
 function Dossier({ id, api, account }: Props & { id: string }) {
   const [revision, refresh] = useState(0)
   const { run, busy, notice } = useAction()
-  const preview = (useLocation().state as { preview?: Preview } | null)?.preview
   const load = useCallback(async (): Promise<Loaded> => {
     const data = await api.detail(id)
     // Une pièce illisible ne doit pas cacher les autres.
@@ -124,13 +97,8 @@ function Dossier({ id, api, account }: Props & { id: string }) {
   }, [api, id, revision])
 
   return <>
-    <nav className="case-links nuit" aria-label="Autour du dossier">
-      <Link to="/dossiers"><ArrowLeft size={16}/>Dossiers</Link>
-      <Link to={'/dossiers/' + id + '/parcours'}><RouteIcon size={16}/>Parcours et pièces en 3D</Link>
-      <Link to={'/journal?dossier_id=' + id}>Journal du dossier</Link>
-    </nav>
     {notice}
-    <Remote load={load} keep wait={preview && <Sketch id={id} preview={preview}/>}>{data => <Body {...{ api, account, data, busy }} refresh={() => refresh(n => n + 1)}
+    <Remote load={load} keep>{data => <Body {...{ api, account, data, busy }} refresh={() => refresh(n => n + 1)}
       change={(label, action) => run(label, async () => {
         try { await action() }
         finally { refresh(n => n + 1) }
@@ -146,33 +114,40 @@ function Body({ api, account, data, busy, refresh, change }: Props & {
   const [reading, setReading] = useState<Piece>()
   const writer = account.permissions.includes('dossiers:traitement')
   const decider = account.permissions.includes('dossiers:decision')
-  const step = report ? chosenStep ?? 'table' : 'pieces'
+  const step = report ? chosenStep ?? 'controle' : 'pieces'
   const rows = useMemo(() => report ? controls(read, report, item.devise) : [], [read, report, item.devise])
-  // La première ligne en écart s’ouvre d’elle-même.
-  const [picked, setPicked] = useState<number>()
-  const chosen = picked ?? Math.max(0, rows.findIndex(r => r.finding))
+  const done: Partial<Record<StepKey, boolean>> = {
+    pieces: progress.avancement.pieces === progress.avancement.attendues, controle: !!report, rapport: !!report,
+    decision: history.decisions.some(d => d.report_version === item.version),
+  }
   const load = usePages(api)
   const ids = Object.fromEntries(order.map(k => [k, item.documents.find(d => d.type === k)?.id])) as Partial<Record<PageKey, string>>
   const contract = item.documents.find(d => d.type === 'contract')
-  const text = (kind: PageKey, key: string) => (read[kind]?.document as Record<string, { value?: string | null } | undefined> | null | undefined)?.[key]?.value
 
   return <>
     {reading && <Reading api={api} piece={reading} close={() => setReading(undefined)}/>}
-    <Head data={data} decider={decider} rows={rows} chosen={step === 'table' && rows.length ? chosen : undefined} go={setStep}
-      choose={i => { setPicked(i); setStep('table') }}/>
-    <div className="steps" role="group" aria-label="Contenu du dossier">{STEPS.map(s =>
-      <button type="button" key={s.key} aria-current={step === s.key ? 'step' : undefined} disabled={!report && s.key !== 'pieces'}
-        title={!report && s.key !== 'pieces' ? 'Disponible après le contrôle' : undefined} onClick={() => setStep(s.key)}>{s.label}</button>)}</div>
+    <nav className="crumbs" aria-label="Fil d’Ariane"><Link to="/dossiers">Dossiers</Link><ChevronRight size={14}/><span>{item.supplier}</span></nav>
+    <header className="head"><div><h1>{item.supplier}</h1>
+      <p>{item.contrat ? 'Contrat ' + item.contrat : 'Sans contrat'}, dossier créé le {date(item.date)}</p></div>
+      <span className="badge big" data-tone={toneOf(item.status)}>{labelOf(item.status)}</span></header>
+    <Outcome data={data} decider={decider} go={next => { setStep(next); document.querySelector('.steps')?.scrollIntoView?.() }}/>
+    <ol className="steps" aria-label="Étapes du dossier">{STEPS.map((s, i) => {
+      const locked = !report && s.key !== 'pieces'
+      return <li key={s.key} data-done={done[s.key] || undefined}><button type="button" aria-label={s.label} aria-current={step === s.key ? 'step' : undefined} disabled={locked}
+        title={locked ? 'Disponible après le contrôle' : undefined} onClick={() => setStep(s.key)}><i aria-hidden="true">{done[s.key] ? <Check size={14}/> : i + 1}</i>{s.label}</button></li>
+    })}</ol>
 
-    {step === 'table' && report && (rows.length ? <AuditTable rows={rows} chosen={chosen} choose={setPicked} report={report} currency={item.devise} ids={ids} load={load}
-      numbers={{ purchase_order: text('purchase_order', 'po_number'), goods_received_note: text('goods_received_note', 'grn_number'), invoice: text('invoice', 'invoice_number') }}
-      open={contract && (c => <PdfModalButton api={api} id={contract.id} title="Ouvrir le contrat" page={c.page}/>)}>
-      <Talk api={api} scope={{ dossier: item.id }} title="Demander au dossier"/>
-    </AuditTable> : <div className="sheet"><h2>Aucune ligne à comparer</h2><p>Les pièces ne contiennent pas de ligne lisible. Ouvrez l’onglet Pièces pour vérifier leur lecture.</p></div>)}
+    {step === 'controle' && report && <>
+      {rows.length ? <Checks rows={rows} report={report} currency={item.devise} ids={ids} load={load}
+        open={contract && (c => <PdfModalButton api={api} id={contract.id} title="Ouvrir le contrat" page={c.page}/>)}/>
+        : <div className="sheet"><h2>Aucune ligne à comparer</h2><p>Les pièces ne contiennent pas de ligne lisible. Ouvrez l’étape Pièces pour vérifier leur lecture.</p></div>}
+      <section className="sheet"><Talk api={api} scope={{ dossier: item.id }} title="Une question sur ce dossier ?"/></section>
+      <p className="more">Pour aller plus loin : <Link to={'/dossiers/' + item.id + '/parcours'}>le détail du traitement</Link> et <Link to={'/journal?dossier_id=' + item.id}>le journal du dossier</Link>.</p>
+    </>}
 
     {step === 'pieces' && <div className="sheet">
       <div className="heading">
-        <h2>Pièces du dossier <small>{progress.avancement.pieces} sur {progress.avancement.attendues}</small></h2>
+        <h2>Les quatre pièces <small>{progress.avancement.pieces} sur {progress.avancement.attendues}</small></h2>
         <button disabled={busy} onClick={refresh}>Actualiser</button>
       </div>
       {progress.avertissements.map(w => <p key={w} role="alert">{w}</p>)}
@@ -292,7 +267,7 @@ function Report({ api, item, report }: { api: HttpApi; item: Detail; report: Aud
       window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
     })
   }
-  return <><section className="sheet" id="rapport">
+  return <><Letter api={api} item={item} report={report}/><section className="sheet" id="rapport">
     <div className="heading">
       <h2>Rapport <small>version {item.version}</small></h2>
       <div className="flow">{(['json', 'csv'] as const).map(f =>
@@ -319,6 +294,5 @@ function Report({ api, item, report }: { api: HttpApi; item: Detail; report: Aud
     </article>)}
     {!!report.limitations.length && <div className="reserves"><h2>À vérifier</h2><ul>{[...new Set(report.limitations.map(l =>
       reserve(l, item.documents, report.findings, pieces, names)))].map(l => <li key={l}>{l}</li>)}</ul></div>}
-  </section>
-  <Letter api={api} item={item} report={report}/></>
+  </section></>
 }
