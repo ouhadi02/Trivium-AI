@@ -10,3 +10,4 @@ __pycache__/
 .model-cache/
 doc_service/data/fatura_dev/
 data/dossiers_demo/
+.etat-demo/

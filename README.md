@@ -145,6 +145,8 @@ The script starts the containers, applies the migrations, creates the contract s
 
 Open **http://localhost:5173**. The bottom-left corner always says whether the AI is real or simulated.
 
+**Rehearsing a demonstration.** `scripts\etat-demo.ps1 -Sauver` keeps the current state of the database; `scripts\etat-demo.ps1 -Remettre` puts it back and drops every case, decision and log entry added in between.
+
 ### 3. Show It Online for a While (Free)
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\en-ligne.ps1

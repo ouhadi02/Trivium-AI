@@ -17,6 +17,6 @@ export default function Precedents({ api, id }: { api: HttpApi; id: string }) {
         <small><Link to={'/dossiers/' + p.dossier_id}>{p.fournisseur}</Link>, le {date(p.date)}. En commun : {p.points_communs.join(' ; ')}.</small>
       </li>)}</ul>
       <small>Rapprochés par une règle fixe : nature de l’écart, réponse du contrat, fournisseur, référence. Le verdict de ce dossier n’en dépend pas.</small>
-    </> : <p>{examines ? `Aucun des ${examines} autres dossiers décidés ne ressemble à celui-ci.` : 'Aucun autre dossier n’a encore de décision. Les prochaines apparaîtront ici.'}</p>}</Remote>
+    </> : <p>{examines ? examines > 1 ? `Aucun des ${examines} autres dossiers décidés ne ressemble à celui-ci.` : 'Le seul autre dossier décidé ne ressemble pas à celui-ci.' : 'Aucun autre dossier n’a encore de décision. Les prochaines apparaîtront ici.'}</p>}</Remote>
   </section>
 }
