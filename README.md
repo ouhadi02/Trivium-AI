@@ -22,7 +22,7 @@ Finance teams can miss unit-price overbilling, quantity discrepancies against wa
 
 **Trivium AI solves this through strict separation of concerns:**
 - **Deterministic `Decimal` Engine** handles 100% of financial arithmetic, tax verification, tolerance caps, and duplicate detection.
-- **Hybrid Local Contract RAG (`pgvector` + `BM25` + `RRF`)** retrieves exact contractual clauses and verifies every quoted passage and 1-based page number in Python before presenting it.
+- **Hybrid Local Contract RAG (`pgvector` + PostgreSQL full-text + `RRF`)** retrieves exact contractual clauses and verifies every quoted passage and 1-based page number in Python before presenting it.
 - **Mandatory Human-in-the-Loop (`HITL`) Governance** enforces role-based segregation of duties (**AP Analyst**, **Finance Approver**, **System Admin**) and logs every action in a tamper-proof PostgreSQL audit journal.
 
 ---
@@ -47,7 +47,7 @@ flowchart TB
     UI["frontend (:5173)<br/>React 19 · TypeScript · Tailwind<br/>Role-Based Views: Analyste · Approbateur · Admin"]
     API["platform_api (:8003)<br/>FastAPI · Argon2id + HS256 JWT · RBAC · Report Versioning · Immutable Audit Log"]
     DOC["doc_service (:8001)<br/>PyMuPDF · RapidOCR ONNX (CPU) · Layout Parser · Presidio PII Masking"]
-    RAG["rag_service (:8000)<br/>FastEmbed CPU · pgvector + BM25 + RRF · Ollama · Quote Verifier"]
+    RAG["rag_service (:8000)<br/>FastEmbed CPU · pgvector + PostgreSQL full-text + RRF · Ollama · Quote Verifier"]
     REC["reconciliation_service (:8002)<br/>Python Decimal 3-Way Engine · State-Machine Orchestrator (A1 -> A2 -> [A3] -> A4)"]
 
     PG[("PostgreSQL 16 + pgvector (:5433)")]
