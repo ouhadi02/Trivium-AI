@@ -339,7 +339,7 @@ function Dashboard({ api, create, decider }: { api: HttpApi; create: boolean; de
       <ul className="situations">{groupOrder.map(g => {
         const Icon = icons[g], { label, text } = groups[g]
         return <li key={g}><Link to={'/dossiers?etat=' + g} data-group={g}><span className="top"><i><Icon size={17}/></i>{label}</span><strong>{count(rows, g)}</strong>
-          <small>{g === 'contester' && disputed.length ? totals(disputed).replace('\n', ' et ') + ' HT à ne pas payer.' : text}</small><ArrowRight className="to" size={17}/></Link></li>
+          <small>{g === 'contester' && disputed.length ? totals(disputed).replace('\n', ' et ') + ' HT en attente.' : text}</small><ArrowRight className="to" size={17}/></Link></li>
       })}</ul>
       <div className="board">
         <section className="sheet todo"><div className="line"><h2>À faire maintenant</h2><Link to="/dossiers">Voir les {rows.length} dossiers</Link></div>
